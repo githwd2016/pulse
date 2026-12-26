@@ -25,23 +25,31 @@ public partial class MainWindow : Window
         if (_initialized) return;
         _initialized = true;
 
-        IdentityText.Text = GetPackageIdentityText();
-        var status = NotificationReader.GetAccessStatus();
-        UpdateStatus(status);
+        try
+        {
+            IdentityText.Text = GetPackageIdentityText();
+            var status = NotificationReader.GetAccessStatus();
+            UpdateStatus(status);
 
-        if (status == UserNotificationListenerAccessStatus.Unspecified)
-        {
-            // 第一次运行：出现系统的授权窗口。
-            await RequestAccessAsync();
+            if (status == UserNotificationListenerAccessStatus.Unspecified)
+            {
+                // 第一次运行：出现系统的授权窗口。
+                await RequestAccessAsync();
+            }
+            else if (status == UserNotificationListenerAccessStatus.Allowed)
+            {
+                await RefreshNotificationsAsync(showErrors: true);
+                _timer.Start();
+            }
+            else
+            {
+                MessageText.Text = "当前没有读取通知的权限（已被拒绝）。可以在“设置 > 系统 > 通知”里重新允许本应用。";
+            }
         }
-        else if (status == UserNotificationListenerAccessStatus.Allowed)
+        catch (Exception ex)
         {
-            await RefreshNotificationsAsync(showErrors: true);
-            _timer.Start();
-        }
-        else
-        {
-            MessageText.Text = "当前没有读取通知的权限（已被拒绝）。可以在“设置 > 系统 > 通知”里重新允许本应用。";
+            StatusText.Text = "（无法查询）";
+            MessageText.Text = "查询读取通知的权限时出错：" + ex.Message + "。请确认本程序是以安装后的 MSIX 应用身份运行。";
         }
     }
 

@@ -38,21 +38,18 @@ packaging\build-msix.cmd
 
 也可以用参数指定证书和密码：`packaging\build-msix.cmd <pfx 路径> <密码>`。
 
+- 如果 `dotnet` 不在 PATH 里，脚本会自动改用 `%USERPROFILE%\.dotnet\dotnet.exe`。
+- 网络慢或需要离线构建时，可以先设置 `NUGET_SOURCE=<本地 NuGet 包目录>`，脚本会把 `--source` 传给 `dotnet restore` 和 `dotnet publish`。
+
 ## 4. 信任证书并安装
 
-不需要开启开发者模式，但必须先让 Windows 信任这个证书。
-
-**当前用户（不需要管理员）**：
-
-```bat
-certutil -user -addstore TrustedPeople artifacts\certs\pulse-dev-cert.cer
-```
-
-如果安装时仍然报证书不受信任（0x800B0109），改用管理员账户把证书放进本机的 TrustedPeople：
+不需要开启开发者模式，但必须先让 Windows 信任这个证书。证书要放进**本机**的 TrustedPeople 存储，需要管理员权限（会弹出 UAC 确认）：
 
 ```bat
 certutil -addstore TrustedPeople artifacts\certs\pulse-dev-cert.cer
 ```
+
+实测：只把证书放进当前用户的 TrustedPeople（`certutil -user -addstore TrustedPeople ...`）不够，`Add-AppxPackage` 仍然报 0x800B0109（证书不受信任）。原因是安装由系统服务执行，只认本机存储。
 
 **安装**：
 
@@ -78,3 +75,21 @@ powershell -NoProfile -Command "Get-AppxPackage Pulse.App | Remove-AppxPackage"
 
 - 这台开发电脑已经开启开发者模式。未开启开发者模式时的安装验证方式见第 4 节（依赖受信任的证书），还需要在未开启开发者模式的普通账户上实际验证。
 - 自签名证书只适合开发和个人使用；正式分发需要购买代码签名证书，或按第 2 步更换证书主题后重新打包。
+- 首次安装后，如果要重新验证“拒绝授权”，需要先卸载（或重置）应用，再重新启动并在授权窗口选择“拒绝”。
+
+## 7. 当前验证状态（2026-12-26）
+
+已验证：
+
+- `Pulse.App` 使用 Avalonia 12.2.2 + .NET 10（SDK 10.0.405）编译通过（0 警告 0 错误）。
+- `dotnet publish -c Release -r win-x64 --self-contained true` 发布成功。
+- `MakeAppx.exe pack` 生成 `artifacts\pulse.msix`（约 83 MB）成功。
+- `SignTool.exe sign` 签名成功。
+- 未安装状态下的程序能启动并显示主窗口（无应用包身份，权限查询会提示错误）。
+
+尚未验证（等待 owner 在电脑前操作）：
+
+- 把证书加入本机 TrustedPeople（需要 UAC 确认）。
+- `Add-AppxPackage` 安装签名后的 MSIX。
+- 第一次运行出现授权窗口，允许后读取测试通知，拒绝后显示“已被拒绝”。
+- 在未开启开发者模式的普通账户上安装。

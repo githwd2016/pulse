@@ -11,11 +11,16 @@ set "LAYOUT=%OUT%\layout"
 set "MSIX=%OUT%\pulse.msix"
 set "PFX=%~1"
 set "PFXPASS=%~2"
+set "SRC_ARG="
+if not "%NUGET_SOURCE%"=="" set "SRC_ARG=--source "%NUGET_SOURCE%""
+set "DOTNET=dotnet"
+where dotnet >nul 2>nul
+if errorlevel 1 if exist "%USERPROFILE%\.dotnet\dotnet.exe" set "DOTNET=%USERPROFILE%\.dotnet\dotnet.exe"
 if "%PFX%"=="" set "PFX=%OUT%\certs\pulse-dev.pfx"
 if "%PFXPASS%"=="" set "PFXPASS=pulse-dev"
 
 echo [1/5] Restore packaging tools...
-dotnet restore "%ROOT%\packaging\PackagingTools.csproj" -v quiet
+"%DOTNET%" restore "%ROOT%\packaging\PackagingTools.csproj" %SRC_ARG% -v quiet
 if errorlevel 1 exit /b 1
 
 set "NUGETDIR=%NUGET_PACKAGES%"
@@ -39,7 +44,7 @@ echo   SignTool: %SIGNTOOL%
 
 echo [2/5] Publish Pulse.App (win-x64, self-contained)...
 if exist "%PUBLISH%" rmdir /s /q "%PUBLISH%"
-dotnet publish "%ROOT%\src\Pulse.App\Pulse.App.csproj" -c Release -r win-x64 --self-contained true -o "%PUBLISH%"
+"%DOTNET%" publish "%ROOT%\src\Pulse.App\Pulse.App.csproj" -c Release -r win-x64 --self-contained true %SRC_ARG% -o "%PUBLISH%"
 if errorlevel 1 exit /b 1
 
 echo [3/5] Prepare package layout...

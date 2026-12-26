@@ -20,3 +20,7 @@ AppPackages/
 # 试验与运行产物
 probe-output/
 *.log
+
+# 本地构建输出与证书（T0.2）
+artifacts/
+*.pem
