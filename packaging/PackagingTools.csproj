@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 只用来把 Microsoft.Windows.SDK.BuildTools 还原到 NuGet 缓存，提供 MakeAppx.exe 和 SignTool.exe。 -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GeneratePathProperty>true</GeneratePathProperty>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" GeneratePathProperty="true" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

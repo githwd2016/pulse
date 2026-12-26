@@ -1,0 +1,47 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Pulse.App"
+        x:Class="Pulse.App.MainWindow"
+        Title="pulse 验证程序（T0.2）"
+        Width="760" Height="600"
+        MinWidth="600" MinHeight="480">
+    <Grid Margin="16" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+        <StackPanel Grid.Row="0" Spacing="6">
+            <TextBlock Text="pulse 安装包与读取通知权限验证（T0.2）" FontSize="18" FontWeight="SemiBold"/>
+            <TextBlock x:Name="IdentityText" TextWrapping="Wrap" Foreground="Gray" FontSize="12"/>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="读取通知的权限状态：" VerticalAlignment="Center"/>
+                <TextBlock x:Name="StatusText" Text="（正在查询）" FontWeight="Bold" VerticalAlignment="Center"/>
+            </StackPanel>
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
+            <Button x:Name="RequestAccessButton" Content="请求读取通知的权限"/>
+            <Button x:Name="RefreshButton" Content="读取当前通知"/>
+            <Button x:Name="TestToastButton" Content="发送一条测试通知"/>
+        </StackPanel>
+
+        <TextBlock Grid.Row="2" x:Name="MessageText" TextWrapping="Wrap" Margin="0,10,0,0" Foreground="#555555"/>
+
+        <TextBlock Grid.Row="3" Text="系统当前保留的通知" FontWeight="SemiBold" Margin="0,12,0,6"/>
+
+        <ScrollViewer Grid.Row="4">
+            <ItemsControl x:Name="NotificationsList">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="local:NotificationItem">
+                        <Border BorderBrush="#CCCCCC" BorderThickness="1" CornerRadius="4" Padding="10" Margin="0,0,0,6">
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding Body}" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding Meta}" Foreground="Gray" FontSize="12" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <TextBlock Grid.Row="5" TextWrapping="Wrap" Foreground="Gray" FontSize="12" Margin="0,8,0,0"
+                   Text="本程序只读取系统通知，不修改、不删除任何通知。第一次运行时会弹出系统的授权窗口。"/>
+    </Grid>
+</Window>
