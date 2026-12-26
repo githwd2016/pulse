@@ -234,14 +234,29 @@ internal static class Program
         }
     }
 
+    private static readonly HashSet<string> UnmatchedLogged = new();
+
     private static void PollWindows()
     {
         var candidates = new HashSet<IntPtr>();
+        var unmatched = new List<string>();
         Native.EnumWindows((h, l) =>
         {
-            if (TryDescribe(h, out _)) candidates.Add(h);
+            if (TryDescribe(h, out _))
+            {
+                candidates.Add(h);
+                return true;
+            }
+            if (IsVisibleTargetProcessWindow(h, out var sig)) unmatched.Add(sig);
             return true;
         }, IntPtr.Zero);
+        foreach (var sig in unmatched)
+        {
+            if (UnmatchedLogged.Add(sig))
+            {
+                Log("未匹配的 " + _opts.ProcessName + " 窗口（不符合窗口特征，未当作提醒）: " + sig);
+            }
+        }
 
         foreach (var h in candidates)
         {
@@ -400,6 +415,21 @@ internal static class Program
         public string ClassName { get; set; } = "";
         public int ExStyle { get; set; }
         public Native.RECT Rect { get; set; }
+    }
+
+    private static bool IsVisibleTargetProcessWindow(IntPtr hwnd, out string signature)
+    {
+        signature = "";
+        if (hwnd == IntPtr.Zero) return false;
+        if (Native.GetAncestor(hwnd, Native.GA_ROOT) != hwnd) return false;
+        if (!Native.IsWindowVisible(hwnd) || Native.IsIconic(hwnd)) return false;
+        Native.GetWindowThreadProcessId(hwnd, out uint pid);
+        if (!string.Equals(GetProcessName(pid), _opts.ProcessName, StringComparison.OrdinalIgnoreCase)) return false;
+        string cls = Native.GetClassName(hwnd);
+        int ex = Native.GetWindowLong(hwnd, Native.GWL_EXSTYLE);
+        Native.GetWindowRect(hwnd, out var r);
+        signature = $"hwnd=0x{hwnd.ToInt64():X} class={cls} size={r.Width}x{r.Height} flags=[{Native.DescribeExStyle(ex)}]";
+        return true;
     }
 
     private static bool TryDescribe(IntPtr hwnd, out WindowInfo info)
