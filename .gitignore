@@ -1,0 +1,19 @@
+# .NET / Visual Studio
+bin/
+obj/
+*.user
+*.suo
+.vs/
+
+# MSIX 打包输出与本地签名证书
+AppPackages/
+*.msix
+*.msixbundle
+*.appx
+*.appxbundle
+*.cer
+*.pfx
+
+# 试验与运行产物
+probe-output/
+*.log
