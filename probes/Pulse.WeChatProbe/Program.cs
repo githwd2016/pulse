@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Threading.Channels;
+using Windows.Media.Ocr;
 
 namespace Pulse.WeChatProbe;
 
@@ -165,7 +166,7 @@ internal static class Program
         }
         else
         {
-            Log($"文字识别引擎语言: {engine.RecognizerLanguage.LanguageTag}，最大图像尺寸 {engine.MaxImageDimension}");
+            Log($"文字识别引擎语言: {engine.RecognizerLanguage.LanguageTag}，最大图像尺寸 {OcrEngine.MaxImageDimension}");
         }
 
         await foreach (var work in OcrQueue.Reader.ReadAllAsync())
@@ -178,7 +179,7 @@ internal static class Program
             }
             else
             {
-                outcome = await OcrService.RecognizeAsync(engine, work.Pixels, work.Width, work.Height);
+                outcome = await OcrService.RecognizeAsync(engine, work.Pixels, work.Width, work.Height, _opts.OcrScale);
             }
             long doneTs = Stopwatch.GetTimestamp();
 
@@ -189,6 +190,7 @@ internal static class Program
                 r.OcrDurationMs = Math.Round(outcome.DurationMs, 1);
                 r.OcrSuccess = outcome.Success;
                 r.OcrEngineLanguage = outcome.EngineLanguage;
+                r.OcrScale = outcome.Scale;
                 r.RawLines = outcome.RawLines;
                 r.Lines = outcome.Lines;
                 r.LineWords = outcome.LineWords;

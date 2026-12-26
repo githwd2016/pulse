@@ -47,7 +47,9 @@ internal static class Capture
         var best = new byte[bytes];
         bool haveBest = false;
 
-        for (int round = 0; round <= maxRetries; round++)
+        // 先请窗口自己把内容画到图像上（PrintWindow，flags=0），不成功再复制屏幕上窗口所在的区域（BitBlt）。
+        // 实测 Qt 窗口用 PrintWindow(2) 会等待约 260 毫秒且得到全黑图像，所以只在其他办法都失败时才试。
+        for (int round = 0; round <= maxRetries && !haveBest; round++)
         {
             if (round > 0)
             {
@@ -55,65 +57,20 @@ internal static class Capture
                 Thread.Sleep(15);
             }
 
-            // 第一步：请窗口自己把内容画到图像上。
-            foreach (uint flag in new[] { Native.PW_RENDERFULLCONTENT, 0u })
-            {
-                var attempt = new CaptureAttempt { Method = flag == Native.PW_RENDERFULLCONTENT ? "PrintWindow(2)" : "PrintWindow(0)" };
-                var t = System.Diagnostics.Stopwatch.StartNew();
-                try
-                {
-                    bool ok = PrintWindowToBuffer(hwnd, width, height, flag, buffer);
-                    attempt.ApiOk = ok;
-                    if (ok)
-                    {
-                        Analyze(buffer, width, height, attempt);
-                        attempt.Blank = IsBlank(attempt);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    attempt.Error = ex.Message;
-                }
-                attempt.DurationMs = t.Elapsed.TotalMilliseconds;
-                result.Attempts.Add(attempt);
-                if (attempt.ApiOk && !attempt.Blank)
-                {
-                    Buffer.BlockCopy(buffer, 0, best, 0, bytes);
-                    haveBest = true;
-                    result.Method = attempt.Method;
-                    break;
-                }
-            }
-            if (haveBest) break;
+            TryCapture(result, hwnd, rect, width, height, buffer, "PrintWindow(0)",
+                () => PrintWindowToBuffer(hwnd, width, height, 0u, buffer), ref haveBest, best);
 
-            // 第二步：复制屏幕上这个窗口所在的区域。
+            if (!haveBest)
             {
-                var attempt = new CaptureAttempt { Method = "Screen(BitBlt)" };
-                var t = System.Diagnostics.Stopwatch.StartNew();
-                try
-                {
-                    bool ok = CopyScreenToBuffer(rect, width, height, buffer);
-                    attempt.ApiOk = ok;
-                    if (ok)
-                    {
-                        Analyze(buffer, width, height, attempt);
-                        attempt.Blank = IsBlank(attempt);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    attempt.Error = ex.Message;
-                }
-                attempt.DurationMs = t.Elapsed.TotalMilliseconds;
-                result.Attempts.Add(attempt);
-                if (attempt.ApiOk && !attempt.Blank)
-                {
-                    Buffer.BlockCopy(buffer, 0, best, 0, bytes);
-                    haveBest = true;
-                    result.Method = attempt.Method;
-                    break;
-                }
+                TryCapture(result, hwnd, rect, width, height, buffer, "Screen(BitBlt)",
+                    () => CopyScreenToBuffer(rect, width, height, buffer), ref haveBest, best);
             }
+        }
+
+        if (!haveBest)
+        {
+            TryCapture(result, hwnd, rect, width, height, buffer, "PrintWindow(2)",
+                () => PrintWindowToBuffer(hwnd, width, height, Native.PW_RENDERFULLCONTENT, buffer), ref haveBest, best);
         }
 
         result.Success = haveBest;
@@ -123,6 +80,44 @@ internal static class Capture
         }
         result.TotalMs = sw.Elapsed.TotalMilliseconds;
         return result;
+    }
+
+    private static void TryCapture(
+        CaptureResult result,
+        IntPtr hwnd,
+        Native.RECT rect,
+        int width,
+        int height,
+        byte[] buffer,
+        string method,
+        Func<bool> capture,
+        ref bool haveBest,
+        byte[] best)
+    {
+        var attempt = new CaptureAttempt { Method = method };
+        var t = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            bool ok = capture();
+            attempt.ApiOk = ok;
+            if (ok)
+            {
+                Analyze(buffer, width, height, attempt);
+                attempt.Blank = IsBlank(attempt);
+            }
+        }
+        catch (Exception ex)
+        {
+            attempt.Error = ex.Message;
+        }
+        attempt.DurationMs = t.Elapsed.TotalMilliseconds;
+        result.Attempts.Add(attempt);
+        if (attempt.ApiOk && !attempt.Blank)
+        {
+            Buffer.BlockCopy(buffer, 0, best, 0, buffer.Length);
+            haveBest = true;
+            result.Method = method;
+        }
     }
 
     private static unsafe bool PrintWindowToBuffer(IntPtr hwnd, int width, int height, uint flags, byte[] buffer)

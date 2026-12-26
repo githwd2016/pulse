@@ -22,6 +22,7 @@ internal sealed class ProbeOptions
     public int MaxHeight { get; set; } = 460;
     public string? SaveImagesDir { get; set; }
     public string? OcrLanguage { get; set; }
+    public int OcrScale { get; set; } = 2;
     public int ExitAfter { get; set; } = 0;
     public string Label { get; set; } = "";
 
@@ -49,6 +50,7 @@ internal sealed class ProbeOptions
                 case "--max-height": o.MaxHeight = int.Parse(Next() ?? "460"); break;
                 case "--save-images": o.SaveImagesDir = Next(); break;
                 case "--ocr-lang": o.OcrLanguage = Next(); break;
+                case "--ocr-scale": o.OcrScale = int.Parse(Next() ?? "2"); break;
                 case "--exit-after": o.ExitAfter = int.Parse(Next() ?? "0"); break;
                 case "--label": o.Label = Next() ?? ""; break;
                 case "--help":
@@ -87,6 +89,7 @@ internal sealed class ProbeOptions
             "  --min-width/--min-height/--max-width/--max-height <像素>  窗口大小范围（默认 40×30 到 760×460）\n" +
             "  --save-images <目录>     保存每次成功截取的图像（BMP），默认不保存\n" +
             "  --ocr-lang <语言标识>    文字识别语言（默认优先 zh-Hans-CN）\n" +
+            "  --ocr-scale <倍数>       识别前放大图像的倍数（默认 2）\n" +
             "  --poll-ms <毫秒>         完整扫描间隔（默认 100）\n" +
             "  --tick-ms <毫秒>         鼠标点击检查间隔（默认 10）\n");
     }
@@ -122,6 +125,7 @@ internal sealed class ReminderRecord
     public double OcrDoneAfterDetectMs { get; set; }
     public bool OcrSuccess { get; set; }
     public string OcrEngineLanguage { get; set; } = "";
+    public int OcrScale { get; set; } = 1;
     public List<string> RawLines { get; set; } = new();
     public List<string> Lines { get; set; } = new();
     public List<List<OcrWordRecord>> LineWords { get; set; } = new();
@@ -247,7 +251,7 @@ internal sealed class RecordWriter
                 sb.AppendLine($"  - 尝试 {a.Method}：接口{(a.ApiOk ? "成功" : "失败")}，空白={a.Blank}，耗时 {a.DurationMs:F1} 毫秒，平均亮度 {a.MeanLuma}，亮度标准差 {a.StdLuma}，颜色数 {a.UniqueColors}{(a.Error != null ? "，错误：" + a.Error : "")}");
             }
             if (r.ImagePath != null) sb.AppendLine($"- 图像文件：{r.ImagePath}");
-            sb.AppendLine($"- 文字识别：{(r.OcrSuccess ? "成功" : "失败")}（语言 {r.OcrEngineLanguage}，耗时 {r.OcrDurationMs:F1} 毫秒，开始于 {r.OcrStartedAtLocal}，发现后 {r.OcrDoneAfterDetectMs:F0} 毫秒完成）{(r.OcrError != null ? "，错误：" + r.OcrError : "")}");
+            sb.AppendLine($"- 文字识别：{(r.OcrSuccess ? "成功" : "失败")}（语言 {r.OcrEngineLanguage}，放大 {r.OcrScale} 倍，耗时 {r.OcrDurationMs:F1} 毫秒，开始于 {r.OcrStartedAtLocal}，发现后 {r.OcrDoneAfterDetectMs:F0} 毫秒完成）{(r.OcrError != null ? "，错误：" + r.OcrError : "")}");
             sb.AppendLine("- 识别出的原始文字：");
             if (r.RawLines.Count == 0) sb.AppendLine("  - （无）");
             foreach (var line in r.RawLines) sb.AppendLine($"  - \"{line}\"");

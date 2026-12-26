@@ -20,6 +20,7 @@ internal sealed class OcrOutcome
 {
     public bool Success { get; set; }
     public string EngineLanguage { get; set; } = "";
+    public int Scale { get; set; } = 1;
     public double DurationMs { get; set; }
     public List<string> RawLines { get; set; } = new();
     public List<string> Lines { get; set; } = new();
@@ -74,7 +75,7 @@ internal static class OcrService
         }
     }
 
-    public static async Task<OcrOutcome> RecognizeAsync(OcrEngine engine, byte[] bgra, int width, int height)
+    public static async Task<OcrOutcome> RecognizeAsync(OcrEngine engine, byte[] bgra, int width, int height, int scale = 2)
     {
         var sw = Stopwatch.StartNew();
         var outcome = new OcrOutcome();
@@ -86,11 +87,21 @@ internal static class OcrService
             Buffer.BlockCopy(bgra, 0, pixels, 0, bgra.Length);
             for (int i = 3; i < pixels.Length; i += 4) pixels[i] = 255;
 
+            // 实测 290×152 的原始截图里，Windows OCR 会漏掉较大的第一行文字；
+            // 放大 2 倍后再识别能同时读出第一行和第二行。
+            int ocrWidth = width;
+            int ocrHeight = height;
+            if (scale > 1)
+            {
+                pixels = Upscale(pixels, width, height, scale, out ocrWidth, out ocrHeight);
+                outcome.Scale = scale;
+            }
+
             using var softwareBitmap = SoftwareBitmap.CreateCopyFromBuffer(
                 pixels.AsBuffer(),
                 BitmapPixelFormat.Bgra8,
-                width,
-                height,
+                ocrWidth,
+                ocrHeight,
                 BitmapAlphaMode.Premultiplied);
 
             OcrResult result = await engine.RecognizeAsync(softwareBitmap);
@@ -124,6 +135,42 @@ internal static class OcrService
         }
         outcome.DurationMs = sw.Elapsed.TotalMilliseconds;
         return outcome;
+    }
+
+    /// <summary>双线性放大 BGRA 图像（文字识别前使用）。</summary>
+    private static byte[] Upscale(byte[] src, int width, int height, int scale, out int newWidth, out int newHeight)
+    {
+        newWidth = width * scale;
+        newHeight = height * scale;
+        var dst = new byte[newWidth * newHeight * 4];
+        for (int y = 0; y < newHeight; y++)
+        {
+            double sy = (y + 0.5) / scale - 0.5;
+            int y0 = (int)Math.Floor(sy);
+            double fy = sy - y0;
+            int y1 = Math.Clamp(y0 + 1, 0, height - 1);
+            y0 = Math.Clamp(y0, 0, height - 1);
+            for (int x = 0; x < newWidth; x++)
+            {
+                double sx = (x + 0.5) / scale - 0.5;
+                int x0 = (int)Math.Floor(sx);
+                double fx = sx - x0;
+                int x1 = Math.Clamp(x0 + 1, 0, width - 1);
+                x0 = Math.Clamp(x0, 0, width - 1);
+                int o00 = (y0 * width + x0) * 4;
+                int o10 = (y0 * width + x1) * 4;
+                int o01 = (y1 * width + x0) * 4;
+                int o11 = (y1 * width + x1) * 4;
+                int d = (y * newWidth + x) * 4;
+                double w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+                for (int c = 0; c < 3; c++)
+                {
+                    dst[d + c] = (byte)Math.Round(src[o00 + c] * w00 + src[o10 + c] * w10 + src[o01 + c] * w01 + src[o11 + c] * w11);
+                }
+                dst[d + 3] = 255;
+            }
+        }
+        return dst;
     }
 
     /// <summary>按方案 4.4 节：第一行作为发信人，其余作为摘要。</summary>
