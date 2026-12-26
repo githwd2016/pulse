@@ -9,8 +9,11 @@ obj/
 AppPackages/
 *.msix
 *.msixbundle
+*.msixupload
 *.appx
 *.appxbundle
+*.appxupload
+*.appinstaller
 *.cer
 *.pfx
 
